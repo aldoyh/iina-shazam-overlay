@@ -4,7 +4,7 @@
   "identifier": "com.doytech.iina-shazam-overlay",
   "description": "Recognize any audio file or live stream using the free Shazam API (ShazamIO) and display a frosted-glass Now Playing overlay directly in the IINA player.",
   "author": {
-    "name": "DoyTech",
+    "name": "Hasan Al-Doy",
     "url": "https://doy.tech"
   },
   "entry": "main.js",
@@ -27,5 +27,7 @@
   ],
   "allowedDomains": [
     "*"
-  ]
+  ],
+  "ghRepo": "aldoyh/iina-shazam-overlay",
+  "ghVersion": 1
 }
