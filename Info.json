@@ -1,0 +1,31 @@
+{
+  "name": "Shazam Now Playing",
+  "version": "1.0.0",
+  "identifier": "com.doytech.iina-shazam-overlay",
+  "description": "Recognize any audio file or live stream using the free Shazam API (ShazamIO) and display a frosted-glass Now Playing overlay directly in the IINA player.",
+  "author": {
+    "name": "DoyTech",
+    "url": "https://doy.tech"
+  },
+  "entry": "main.js",
+  "preferencesPage": "prefs.html",
+  "preferenceDefaults": {
+    "position": "bottom-left",
+    "autoHideSeconds": 10,
+    "autoRecognize": false,
+    "livePollSeconds": 0,
+    "sampleSeconds": 12,
+    "pythonPath": "",
+    "ffmpegPath": "",
+    "showOsdFallback": true
+  },
+  "permissions": [
+    "show-osd",
+    "video-overlay",
+    "file-system",
+    "network-request"
+  ],
+  "allowedDomains": [
+    "*"
+  ]
+}

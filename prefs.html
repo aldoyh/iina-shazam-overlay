@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Shazam Now Playing Preferences</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --text: -apple-system-label;
+      --secondary: rgba(128, 128, 128, 0.9);
+      --border: rgba(128, 128, 128, 0.26);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      font-size: 13px;
+      margin: 0;
+      padding: 18px 22px;
+      color: var(--text);
+      background: transparent;
+    }
+
+    .section {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section:last-child {
+      border-bottom: none;
+    }
+
+    h3 {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--secondary);
+      margin: 0 0 10px 0;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      flex: 1;
+      line-height: 1.35;
+    }
+
+    .hint {
+      display: block;
+      font-size: 11px;
+      color: var(--secondary);
+      margin-top: 2px;
+    }
+
+    select,
+    input[type="number"],
+    input[type="text"] {
+      width: 190px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(128, 128, 128, 0.12);
+      color: inherit;
+      font-size: 12.5px;
+    }
+
+    input[type="checkbox"] {
+      transform: scale(1.1);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      background: rgba(128, 128, 128, 0.16);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="section">
+    <h3>Overlay Appearance</h3>
+    <div class="row">
+      <label for="position">Overlay Position</label>
+      <select id="position">
+        <option value="bottom-left">Bottom Left</option>
+        <option value="bottom-right">Bottom Right</option>
+        <option value="top-left">Top Left</option>
+        <option value="top-right">Top Right</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label for="autoHideSeconds">
+        Auto-Hide Delay (seconds)
+        <span class="hint">Set to 0 to keep the match card pinned until closed.</span>
+      </label>
+      <input id="autoHideSeconds" type="number" min="0" max="120" step="1" />
+    </div>
+
+    <div class="row">
+      <label for="showOsdFallback">Show OSD fallback if overlay isn't ready</label>
+      <input id="showOsdFallback" type="checkbox" />
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Recognition Behavior</h3>
+    <div class="row">
+      <label for="autoRecognize">
+        Auto-recognize on file or stream load
+        <span class="hint">Waits 2.5s after opening media, then queries Shazam.</span>
+      </label>
+      <input id="autoRecognize" type="checkbox" />
+    </div>
+
+    <div class="row">
+      <label for="livePollSeconds">
+        Live stream polling interval (seconds)
+        <span class="hint">0 = off. Minimum 15s for continuous radio recognition.</span>
+      </label>
+      <input id="livePollSeconds" type="number" min="0" max="300" step="5" />
+    </div>
+
+    <div class="row">
+      <label for="sampleSeconds">
+        Audio sample duration (seconds)
+        <span class="hint">Recommended: 12s (Shazam rejects clips of 15s or longer).</span>
+      </label>
+      <input id="sampleSeconds" type="number" min="6" max="14" step="1" />
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Dependencies (Optional Overrides)</h3>
+    <div class="row">
+      <label for="pythonPath">
+        Python 3 Binary Path
+        <span class="hint">Leave blank to auto-detect. Needs <code>pip3 install shazamio</code>.</span>
+      </label>
+      <input id="pythonPath" type="text" placeholder="/opt/homebrew/bin/python3" />
+    </div>
+
+    <div class="row">
+      <label for="ffmpegPath">
+        FFmpeg Binary Path
+        <span class="hint">Leave blank to auto-detect Homebrew/system FFmpeg.</span>
+      </label>
+      <input id="ffmpegPath" type="text" placeholder="/opt/homebrew/bin/ffmpeg" />
+    </div>
+  </div>
+
+  <script>
+    const FIELDS = [
+      { id: "position", type: "string", def: "bottom-left" },
+      { id: "autoHideSeconds", type: "number", def: 10 },
+      { id: "showOsdFallback", type: "boolean", def: true },
+      { id: "autoRecognize", type: "boolean", def: false },
+      { id: "livePollSeconds", type: "number", def: 0 },
+      { id: "sampleSeconds", type: "number", def: 12 },
+      { id: "pythonPath", type: "string", def: "" },
+      { id: "ffmpegPath", type: "string", def: "" },
+    ];
+
+    function initPrefs() {
+      if (typeof iina === "undefined" || !iina.preferences) return;
+
+      for (const f of FIELDS) {
+        const el = document.getElementById(f.id);
+        if (!el) continue;
+
+        const val = iina.preferences.get(f.id);
+        const safe = val === undefined || val === null ? f.def : val;
+
+        if (f.type === "boolean") {
+          el.checked = Boolean(safe);
+          el.addEventListener("change", () => {
+            iina.preferences.set(f.id, el.checked);
+          });
+        } else if (f.type === "number") {
+          el.value = String(safe);
+          el.addEventListener("change", () => {
+            iina.preferences.set(f.id, Number(el.value) || 0);
+          });
+        } else {
+          el.value = String(safe);
+          el.addEventListener("change", () => {
+            iina.preferences.set(f.id, el.value.trim());
+          });
+        }
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", initPrefs);
+  </script>
+</body>
+</html>

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shazam Now Playing</title>
+  <style>
+    :root {
+      --card-bg: rgba(14, 16, 22, 0.78);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --text-primary: #f8fafc;
+      --text-secondary: rgba(226, 232, 240, 0.78);
+      --text-muted: rgba(148, 163, 184, 0.8);
+      --shazam-blue: #0088ff;
+      --shazam-glow: rgba(0, 136, 255, 0.42);
+      --danger: #f87171;
+      --warn: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #anchor {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      padding: 28px 32px;
+      pointer-events: none;
+    }
+
+    /* Position variants */
+    #anchor.pos-bottom-left {
+      align-items: flex-end;
+      justify-content: flex-start;
+    }
+    #anchor.pos-bottom-right {
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+    #anchor.pos-top-left {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    #anchor.pos-top-right {
+      align-items: flex-start;
+      justify-content: flex-end;
+    }
+
+    #card {
+      pointer-events: auto;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 290px;
+      max-width: 420px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      color: var(--text-primary);
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+      transition:
+        opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #card.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    #art-wrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0b1c36, #06447a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    #cover-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    #shazam-icon {
+      width: 30px;
+      height: 30px;
+      color: #60b8ff;
+      display: block;
+    }
+
+    #art-wrap.listening {
+      box-shadow: 0 0 0 0 var(--shazam-glow);
+      animation: pulse-ring 1.6s infinite cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(0, 136, 255, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(0, 136, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 136, 255, 0); }
+    }
+
+    .eq-bars {
+      display: none;
+      align-items: flex-end;
+      gap: 3px;
+      height: 22px;
+    }
+    .eq-bars.active {
+      display: flex;
+    }
+    .eq-bar {
+      width: 3.5px;
+      background: #60b8ff;
+      border-radius: 2px;
+      animation: eq 0.9s infinite ease-in-out;
+    }
+    .eq-bar:nth-child(1) { height: 10px; animation-delay: 0s; }
+    .eq-bar:nth-child(2) { height: 18px; animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { height: 12px; animation-delay: 0.3s; }
+    .eq-bar:nth-child(4) { height: 20px; animation-delay: 0.45s; }
+
+    @keyframes eq {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    #meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #60b8ff;
+    }
+
+    #badge-row.error { color: var(--danger); }
+    #badge-row.warn { color: var(--warn); }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ef4444;
+      display: none;
+      animation: blink 1.4s infinite;
+    }
+    .live-dot.active { display: inline-block; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    #title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #subtitle {
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #card.error-mode #subtitle {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+    }
+
+    #details {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      transform: scale(1.06);
+    }
+
+    #open-btn {
+      display: none;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 136, 255, 0.5);
+      background: rgba(0, 136, 255, 0.2);
+      color: #93d0ff;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    #open-btn:hover {
+      background: rgba(0, 136, 255, 0.36);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div id="anchor" class="pos-bottom-left">
+    <div id="card">
+      <div id="art-wrap">
+        <img id="cover-img" alt="Cover Art" />
+        <div id="eq-bars" class="eq-bars">
+          <div class="eq-bar"></div>
+          <div class="eq-bar"></div>
+          <div class="eq-bar"></div>
+          <div class="eq-bar"></div>
+        </div>
+        <svg id="shazam-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      </div>
+
+      <div id="meta">
+        <div id="badge-row">
+          <span id="live-dot" class="live-dot"></span>
+          <span id="badge-text">SHAZAM</span>
+        </div>
+        <div id="title">Listening...</div>
+        <div id="subtitle"></div>
+        <div id="details"></div>
+      </div>
+
+      <div id="actions">
+        <button id="close-btn" class="icon-btn" title="Close" data-clickable>&times;</button>
+        <button id="open-btn" title="Open on Shazam" data-clickable>Open</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const anchor = document.getElementById("anchor");
+    const card = document.getElementById("card");
+    const artWrap = document.getElementById("art-wrap");
+    const coverImg = document.getElementById("cover-img");
+    const eqBars = document.getElementById("eq-bars");
+    const shazamIcon = document.getElementById("shazam-icon");
+    const badgeRow = document.getElementById("badge-row");
+    const badgeText = document.getElementById("badge-text");
+    const liveDot = document.getElementById("live-dot");
+    const titleEl = document.getElementById("title");
+    const subtitleEl = document.getElementById("subtitle");
+    const detailsEl = document.getElementById("details");
+    const closeBtn = document.getElementById("close-btn");
+    const openBtn = document.getElementById("open-btn");
+
+    let activeLink = "";
+
+    function setPosition(pos) {
+      anchor.className = "";
+      const allowed = ["bottom-left", "bottom-right", "top-left", "top-right"];
+      const safePos = allowed.includes(pos) ? pos : "bottom-left";
+      anchor.classList.add(`pos-${safePos}`);
+    }
+
+    function resetVisuals() {
+      card.classList.remove("error-mode");
+      artWrap.classList.remove("listening");
+      eqBars.classList.remove("active");
+      coverImg.style.display = "none";
+      coverImg.src = "";
+      shazamIcon.style.display = "block";
+      badgeRow.className = "";
+      liveDot.classList.remove("active");
+      openBtn.style.display = "none";
+      activeLink = "";
+    }
+
+    function renderState(payload) {
+      if (!payload || payload.status === "hidden") {
+        card.classList.remove("visible");
+        return;
+      }
+
+      resetVisuals();
+
+      if (payload.status === "listening") {
+        artWrap.classList.add("listening");
+        eqBars.classList.add("active");
+        shazamIcon.style.display = "none";
+        badgeText.textContent = "SHAZAM";
+        titleEl.textContent = payload.message || "Listening to audio...";
+        subtitleEl.textContent = payload.mediaTitle || "Fingerprinting with ShazamIO";
+        detailsEl.textContent = "";
+      } else if (payload.status === "matched" && payload.track) {
+        const track = payload.track;
+        badgeText.textContent = payload.isStream ? "LIVE STREAM MATCH" : "SHAZAM MATCH";
+        if (payload.isStream) {
+          liveDot.classList.add("active");
+        }
+        titleEl.textContent = track.title || "Unknown Title";
+        subtitleEl.textContent = track.artist || "Unknown Artist";
+
+        const metaParts = [];
+        if (track.album) metaParts.push(track.album);
+        if (track.year) metaParts.push(String(track.year));
+        if (track.genre) metaParts.push(track.genre);
+        detailsEl.textContent = metaParts.join(" • ");
+
+        if (track.coverArt) {
+          coverImg.onload = () => {
+            coverImg.style.display = "block";
+            shazamIcon.style.display = "none";
+          };
+          coverImg.onerror = () => {
+            coverImg.style.display = "none";
+            shazamIcon.style.display = "block";
+          };
+          coverImg.src = track.coverArt;
+        }
+
+        const link = track.shazamUrl || track.appleMusicUrl || "";
+        if (link) {
+          activeLink = link;
+          openBtn.style.display = "inline-block";
+          openBtn.textContent = track.shazamUrl ? "Shazam" : "Open";
+        }
+      } else if (payload.status === "no-match") {
+        badgeRow.classList.add("warn");
+        badgeText.textContent = "NO MATCH";
+        titleEl.textContent = payload.title || "No Match Found";
+        subtitleEl.textContent = payload.message || "Try recognizing again.";
+        detailsEl.textContent = "";
+      } else if (payload.status === "error") {
+        card.classList.add("error-mode");
+        badgeRow.classList.add("error");
+        badgeText.textContent = "SHAZAM ERROR";
+        titleEl.textContent = payload.title || "Recognition Failed";
+        subtitleEl.textContent = payload.message || "";
+        detailsEl.textContent = payload.hint || "";
+      }
+
+      requestAnimationFrame(() => {
+        card.classList.add("visible");
+      });
+    }
+
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      iina.postMessage("close-overlay", {});
+    });
+
+    openBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (activeLink) {
+        iina.postMessage("open-link", { url: activeLink });
+      }
+    });
+
+    if (typeof iina !== "undefined" && iina.onMessage) {
+      iina.onMessage("config", (cfg) => {
+        if (cfg && cfg.position) setPosition(cfg.position);
+      });
+      iina.onMessage("state", (payload) => {
+        renderState(payload);
+      });
+      iina.postMessage("overlay-ready", {});
+    }
+  </script>
+</body>
+</html>
