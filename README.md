@@ -1,5 +1,9 @@
 # Shazam Now Playing for IINA
 
+Arabic translation available in `README.ar.md` (ترجمة عربية متوفرة)
+
+![Shazam Now Playing for IINA](banner.jpeg "Shazam Now Playing for IINA")
+
 Recognize any local audio/video file or live stream played in **[IINA](https://iina.io/)** using the free, open-source **[ShazamIO](https://github.com/shazamio/ShazamIO)** library (no paid API key required), and display a frosted-glass **Now Playing** overlay directly inside the player's visual area.
 
 ## Features
