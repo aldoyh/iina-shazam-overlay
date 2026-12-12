@@ -58,7 +58,7 @@ Open **IINA → Preferences → Plugins → Shazam Now Playing**:
 | Setting | Default | Description |
 | :--- | :--- | :--- |
 | **Overlay Position** | `Bottom Left` | Corner anchor (`bottom-left`, `bottom-right`, `top-left`, `top-right`) |
-| **Auto-Hide Delay** | `10` s | Seconds before hiding match card (`0` keeps it pinned) |
+| **Auto-Hide Delay** | `0` s | Seconds before hiding match card (`0` keeps it pinned permanently — default) |
 | **Auto-Recognize** | `Off` | Automatically query Shazam 2.5s after opening a file or stream |
 | **Live Stream Polling** | `0` s | Interval for re-checking live streams (`0` = off, minimum `15` s) |
 | **Audio Sample Duration** | `12` s | Clip length sent to Shazam (clamped `6–14` s; Shazam rejects ≥15 s) |

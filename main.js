@@ -12,7 +12,7 @@ const {
 
 const DEFAULT_PREFS = {
   position: "bottom-left",
-  autoHideSeconds: 10,
+  autoHideSeconds: 0,
   autoRecognize: false,
   livePollSeconds: 0,
   sampleSeconds: 12,
