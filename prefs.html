@@ -122,6 +122,14 @@
     </div>
 
     <div class="row">
+      <label for="keepMonitoring">
+        Keep monitoring on
+        <span class="hint">Stays on across files, streams and restarts until you turn it off.</span>
+      </label>
+      <input id="keepMonitoring" type="checkbox" />
+    </div>
+
+    <div class="row">
       <label for="livePollSeconds">
         Live stream polling interval (seconds)
         <span class="hint">0 = off. Minimum 15s for continuous radio recognition.</span>
@@ -163,6 +171,7 @@
       { id: "autoHideSeconds", type: "number", def: 0 },
       { id: "showOsdFallback", type: "boolean", def: true },
       { id: "autoRecognize", type: "boolean", def: false },
+      { id: "keepMonitoring", type: "boolean", def: false },
       { id: "livePollSeconds", type: "number", def: 0 },
       { id: "sampleSeconds", type: "number", def: 12 },
       { id: "pythonPath", type: "string", def: "" },
@@ -200,5 +209,9 @@
 
     document.addEventListener("DOMContentLoaded", initPrefs);
   </script>
+
+  <div class="section" style="border-bottom:none;text-align:center;font-size:11px;color:var(--secondary)">
+    Made with Love in Bahrain by Hasan AlDoy and Claude
+  </div>
 </body>
 </html>

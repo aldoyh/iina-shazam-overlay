@@ -19,29 +19,31 @@ Recognize any local audio/video file or live stream played in **[IINA](https://i
 
 - **macOS** with **[IINA](https://iina.io/)** (Plugin System enabled in `Preferences → Plugins`)
 - **Python 3** (3.11–3.13 recommended; automatically picked by the installer)
-- **FFmpeg** (auto-detected from `/opt/homebrew/bin/ffmpeg` or `/usr/local/bin/ffmpeg`; installed via Homebrew if missing)
+- **FFmpeg** (auto-detected from `PATH`, `/opt/homebrew/bin` or `/usr/local/bin`; install with `brew install ffmpeg` or set its path in Preferences)
+
+Python dependencies are installed automatically on first run, into a plugin-local `.venv` (pinned in `requirements.txt`). Nothing is installed globally.
 
 ## Installation
 
-### Option 1: One-Step Setup (Recommended)
+### Option 1: Install in IINA (recommended)
 
-Clone or download this repository, then run the installer (or double-click `Install.command` in Finder):
+1. Download `iina-shazam-overlay.iinaplgz` from the [latest release](https://github.com/aldoyh/iina-shazam-overlay/releases/latest).
+2. Open it with IINA. It installs to `~/Library/Application Support/com.colliderli.iina/plugins/`.
+3. Enable it in **IINA → Preferences → Plugins** if it isn't already on.
+
+Or, in IINA's plugin settings, enter `aldoyh/iina-shazam-overlay` as a GitHub repository. IINA then keeps the plugin updated.
+
+On first launch the plugin creates its `.venv` and installs `shazamio`. This takes about a minute. Until it finishes, recognition shows "Preparing Shazam".
+
+### Option 2: Developer install from source
 
 ```bash
-chmod +x scripts/install_dev.sh Install.command
+git clone https://github.com/aldoyh/iina-shazam-overlay.git
+cd iina-shazam-overlay
 ./scripts/install_dev.sh
 ```
 
-The installer will:
-1. Select the best installed Python 3 binary (preferring 3.12 / 3.11 / 3.13).
-2. Create an isolated `.venv/` inside the plugin folder and install `shazamio`.
-3. Verify FFmpeg is available (or install it via Homebrew if missing).
-4. Symlink the plugin into `~/Library/Application Support/com.colliderli.iina/plugins/iina-shazam-overlay.iinaplugin-dev`.
-5. Restart IINA automatically.
-
-### Option 2: Install from `.iinaplugin` Package
-
-Download the packaged `.iinaplugin` archive from Releases, open **IINA → Preferences → Plugins**, install the package, and run `scripts/install_dev.sh` once (or install `shazamio` inside a `.venv/` in the plugin directory).
+`install_dev.sh` runs `scripts/setup.sh` (idempotent: creates `.venv`, installs the pinned requirements, and reports a missing FFmpeg), links the folder into IINA, and restarts IINA. You can also run `./scripts/setup.sh` on its own.
 
 ## Usage
 
@@ -49,6 +51,7 @@ Download the packaged `.iinaplugin` archive from Releases, open **IINA → Prefe
 | :--- | :--- |
 | **`Ctrl+Alt+S`** | Recognize currently playing audio or live stream |
 | **`Ctrl+Alt+H`** | Toggle the Shazam overlay visibility |
+| **`Plugins → Keep Shazam Monitoring On`** | Checkmark on/off. When on, it recognizes every file or stream you open and polls live streams. It stays on across files and IINA restarts until you turn it off here or in Preferences. |
 | **`Plugins → Refresh Live Polling Settings`** | Reload live polling timer after changing Preferences |
 
 ## Preferences
@@ -60,6 +63,7 @@ Open **IINA → Preferences → Plugins → Shazam Now Playing**:
 | **Overlay Position** | `Bottom Left` | Corner anchor (`bottom-left`, `bottom-right`, `top-left`, `top-right`) |
 | **Auto-Hide Delay** | `0` s | Seconds before hiding match card (`0` keeps it pinned permanently — default) |
 | **Auto-Recognize** | `Off` | Automatically query Shazam 2.5s after opening a file or stream |
+| **Keep monitoring on** | Off | Stays on across files, streams and restarts until you turn it off. Uses a 30 s poll when no interval is set. |
 | **Live Stream Polling** | `0` s | Interval for re-checking live streams (`0` = off, minimum `15` s) |
 | **Audio Sample Duration** | `12` s | Clip length sent to Shazam (clamped `6–14` s; Shazam rejects ≥15 s) |
 | **Python 3 Binary Path** | Auto | Optional override (defaults to `.venv/bin/python3`) |
@@ -73,10 +77,14 @@ iina-shazam-overlay/
 ├── main.js                  # Entry script, overlay bridge, shortcuts, and exec logic
 ├── overlay.html             # Click-through frosted-glass Now Playing WebView
 ├── prefs.html               # Native-styled preferences panel WebView
-├── Install.command          # Double-clickable macOS installer launcher
+├── requirements.txt         # Pinned Python dependencies (shazamio)
+├── Install.command          # Double-clickable macOS developer install launcher
 ├── scripts/
+│   ├── setup.sh             # Idempotent .venv + dependency setup (runs on first launch)
 │   ├── recognize.py         # FFmpeg sampler + ShazamIO recognizer (JSON stdout)
-│   └── install_dev.sh       # Automated .venv, dependency check, symlink & restart
+│   └── install_dev.sh       # Developer install: setup, symlink into IINA, restart
+├── tests/
+│   └── monitoring.test.js   # Self-check for monitoring behaviour (node tests/monitoring.test.js)
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -91,3 +99,7 @@ iina-shazam-overlay/
 ## License
 
 Released under the [MIT License](LICENSE).
+
+---
+
+Made with Love in Bahrain by Hasan AlDoy and Claude

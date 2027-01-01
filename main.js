@@ -19,9 +19,12 @@ const DEFAULT_PREFS = {
   pythonPath: "",
   ffmpegPath: "",
   showOsdFallback: true,
+  keepMonitoring: false,
 };
 
 let overlayLoaded = false;
+let setupRunning = false;
+let monitorItem = null;
 let overlayVisible = false;
 let isRecognizing = false;
 let autoHideTimer = null;
@@ -47,7 +50,45 @@ function getAllPrefs() {
     pythonPath: String(getPref("pythonPath") || "").trim(),
     ffmpegPath: String(getPref("ffmpegPath") || "").trim(),
     showOsdFallback: Boolean(getPref("showOsdFallback")),
+    keepMonitoring: isMonitoring(),
   };
+}
+
+// Monitoring is a user switch: it stays on across files, streams and IINA restarts
+// until the user turns it off from the menu or Preferences.
+function isMonitoring() {
+  return Boolean(getPref("keepMonitoring"));
+}
+
+function setMonitoring(on) {
+  preferences.set("keepMonitoring", on);
+  preferences.sync();
+  if (monitorItem) monitorItem.selected = on;
+  menu.forceUpdate();
+  restartLivePolling();
+  core.osd(on ? "Shazam: monitoring on (stays on until turned off)" : "Shazam: monitoring off");
+}
+
+// Runs scripts/setup.sh. It returns at once when dependencies are already in place.
+async function ensureDependencies() {
+  const pluginDir = resolvePluginDir();
+  if (!pluginDir || setupRunning) return;
+  setupRunning = true;
+  try {
+    const { status, stderr } = await utils.exec(
+      "/bin/bash",
+      [`${pluginDir}/scripts/setup.sh`],
+      pluginDir
+    );
+    if (status !== 0) {
+      console.log(`Shazam setup failed (${status}): ${stderr}`);
+      core.osd("Shazam: setup failed, see Log Viewer for details");
+    }
+  } catch (err) {
+    console.log(`Shazam setup error: ${err}`);
+  } finally {
+    setupRunning = false;
+  }
 }
 
 function clearAutoHide() {
@@ -243,6 +284,18 @@ async function recognizeCurrentAudio({ force = false, silentWhenUnchanged = fals
     return;
   }
 
+  if (setupRunning) {
+    showOverlayState(
+      {
+        status: "error",
+        title: "Preparing Shazam",
+        message: "Installing dependencies for the first run. Try again in a minute.",
+      },
+      6
+    );
+    return;
+  }
+
   const prefs = getAllPrefs();
   isRecognizing = true;
 
@@ -375,7 +428,9 @@ function restartLivePolling() {
     livePollTimer = null;
   }
 
-  const pollSec = Number(getPref("livePollSeconds")) || 0;
+  let pollSec = Number(getPref("livePollSeconds")) || 0;
+  // Monitoring without an explicit interval falls back to a 30 s poll.
+  if (isMonitoring() && pollSec < 15) pollSec = 30;
   if (pollSec < 15) return;
 
   livePollTimer = setInterval(() => {
@@ -401,6 +456,10 @@ function setupMenu() {
     )
   );
   menu.addItem(menu.separator());
+  monitorItem = menu.item("Keep Shazam Monitoring On", () => setMonitoring(!isMonitoring()), {
+    selected: isMonitoring(),
+  });
+  menu.addItem(monitorItem);
   menu.addItem(
     menu.item("Refresh Live Polling Settings", () => {
       restartLivePolling();
@@ -414,6 +473,7 @@ setupMenu();
 event.on("iina.window-loaded", () => {
   ensureOverlayLoaded();
   restartLivePolling();
+  ensureDependencies();
 });
 
 event.on("iina.file-loaded", () => {
@@ -421,7 +481,7 @@ event.on("iina.file-loaded", () => {
   lastMatchedTrack = null;
   restartLivePolling();
 
-  if (getPref("autoRecognize")) {
+  if (getPref("autoRecognize") || isMonitoring()) {
     setTimeout(() => {
       const info = getCurrentMediaInfo();
       if (info.path && !info.paused) {
