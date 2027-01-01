@@ -1,6 +1,6 @@
 {
   "name": "Shazam Now Playing",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "identifier": "com.doytech.iina-shazam-overlay",
   "description": "Recognize any audio file or live stream using the free Shazam API (ShazamIO) and display a frosted-glass Now Playing overlay directly in the IINA player.",
   "author": {
@@ -30,5 +30,5 @@
     "*"
   ],
   "ghRepo": "aldoyh/iina-shazam-overlay",
-  "ghVersion": 2
+  "ghVersion": 3
 }

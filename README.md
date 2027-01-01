@@ -19,9 +19,9 @@ Recognize any local audio/video file or live stream played in **[IINA](https://i
 
 - **macOS** with **[IINA](https://iina.io/)** (Plugin System enabled in `Preferences → Plugins`)
 - **Python 3** (3.11–3.13 recommended; automatically picked by the installer)
-- **FFmpeg** (auto-detected from `PATH`, `/opt/homebrew/bin` or `/usr/local/bin`; install with `brew install ffmpeg` or set its path in Preferences)
+- **FFmpeg** (auto-detected from `PATH`, `/opt/homebrew/bin` or `/usr/local/bin`. If it's missing, the plugin asks before installing it with Homebrew, and does nothing without your yes. You can also install it yourself with `brew install ffmpeg`, or set its path in Preferences)
 
-Python dependencies are installed automatically on first run, into a plugin-local `.venv` (pinned in `requirements.txt`). Nothing is installed globally.
+Python dependencies install automatically on first run into a plugin-local `.venv` (pinned in `requirements.txt`). Nothing is installed globally, and FFmpeg is never installed without asking.
 
 ## Installation
 

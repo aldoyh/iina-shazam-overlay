@@ -69,6 +69,41 @@ function setMonitoring(on) {
   core.osd(on ? "Shazam: monitoring on (stays on until turned off)" : "Shazam: monitoring off");
 }
 
+// FFmpeg is never installed without asking. Asked at most once per IINA session.
+let ffmpegOffered = false;
+
+function offerFfmpegInstall() {
+  if (ffmpegOffered) return;
+  ffmpegOffered = true;
+
+  const brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].find(pathExists);
+  if (!brew) {
+    core.osd("Shazam: FFmpeg missing. Install it (brew install ffmpeg), then reopen IINA.");
+    return;
+  }
+
+  const yes = utils.ask(
+    "Shazam Now Playing needs FFmpeg to sample audio. Install it now with Homebrew (brew install ffmpeg)?"
+  );
+  if (!yes) {
+    core.osd("Shazam: FFmpeg not installed. Run: brew install ffmpeg");
+    return;
+  }
+
+  core.osd("Shazam: installing FFmpeg with Homebrew, this can take a few minutes...");
+  utils
+    .exec(brew, ["install", "ffmpeg"])
+    .then(({ status, stderr }) => {
+      if (status === 0) {
+        core.osd("Shazam: FFmpeg installed");
+      } else {
+        console.log(`FFmpeg install failed (${status}): ${stderr}`);
+        core.osd("Shazam: FFmpeg install failed, see Log Viewer");
+      }
+    })
+    .catch((err) => console.log(`FFmpeg install error: ${err}`));
+}
+
 // Runs scripts/setup.sh. It returns at once when dependencies are already in place.
 async function ensureDependencies() {
   const pluginDir = resolvePluginDir();
@@ -362,6 +397,7 @@ async function recognizeCurrentAudio({ force = false, silentWhenUnchanged = fals
     }
 
     if (!result.ok) {
+      if (result.errorCode === "missing_ffmpeg") offerFfmpegInstall();
       showOverlayState(
         {
           status: "error",

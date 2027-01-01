@@ -8,7 +8,8 @@ const vm = require("node:vm");
 
 const SRC = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
 
-function startSession(persisted, { execStdout = '{"ok":true,"matched":false}' } = {}) {
+function startSession(persisted, { execStdout = '{"ok":true,"matched":false}', askAnswer = false } = {}) {
+  const asks = [];
   const handlers = {};
   const menuItems = [];
   const intervals = new Map();
@@ -45,6 +46,7 @@ function startSession(persisted, { execStdout = '{"ok":true,"matched":false}' } 
     },
     utils: {
       resolvePath: (p) => `/plugin${p.includes("@data") ? "" : ""}`,
+      ask: (title) => { asks.push(title); return askAnswer; },
       exec: async (file, args) => {
         execCalls.push({ file, args });
         return { status: 0, stdout: execStdout, stderr: "" };
@@ -72,6 +74,7 @@ function startSession(persisted, { execStdout = '{"ok":true,"matched":false}' } 
     monitorItem: () => menuItems.find((m) => m.title === "Keep Shazam Monitoring On"),
     state,
     execCalls,
+    asks,
     activeIntervals,
     flush: () => new Promise((r) => setImmediate(r)),
     runOnceTimers: async () => {
@@ -129,7 +132,35 @@ async function run() {
   // 7. First-run dependency setup runs on window load.
   assert.ok(s.execCalls.some((c) => c.file === "/bin/bash" && c.args[0].endsWith("scripts/setup.sh")), "setup.sh runs on load");
 
-  console.log("monitoring self-check: all 7 checks passed");
+  // 8. FFmpeg missing: the user is asked, and declining installs nothing.
+  const missing = '{"ok":false,"errorCode":"missing_ffmpeg","errorTitle":"FFmpeg Not Found","error":"x"}';
+  s = startSession({ autoRecognize: true }, { execStdout: missing, askAnswer: false });
+  s.fire("iina.window-loaded");
+  await s.flush();
+  s.fire("iina.file-loaded");
+  await s.runOnceTimers();
+  await s.flush();
+  assert.equal(s.asks.length, 1, "user is asked once about FFmpeg");
+  assert.ok(!s.execCalls.some((c) => c.file.endsWith("brew")), "declining installs nothing");
+
+  // 9. Accepting runs Homebrew's ffmpeg install, and only then.
+  s = startSession({ autoRecognize: true }, { execStdout: missing, askAnswer: true });
+  s.fire("iina.window-loaded");
+  await s.flush();
+  s.fire("iina.file-loaded");
+  await s.runOnceTimers();
+  await s.flush();
+  const brew = s.execCalls.find((c) => c.file.endsWith("/brew"));
+  assert.ok(brew, "accepting runs brew");
+  assert.equal(JSON.stringify(brew.args), '["install","ffmpeg"]', "only brew install ffmpeg is run");
+
+  // 10. The question is asked at most once per IINA session.
+  s.fire("iina.file-loaded");
+  await s.runOnceTimers();
+  await s.flush();
+  assert.equal(s.asks.length, 1, "no repeated FFmpeg prompts in one session");
+
+  console.log("monitoring self-check: all 10 checks passed");
 }
 
 run().catch((err) => {
